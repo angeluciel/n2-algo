@@ -1,19 +1,22 @@
-import type { SearchStrategy, SearchResult, SearchStep, CellHighlight } from "./types";
+import type { SearchStrategy, SearchResult, SearchStep, CellState } from "./types";
 
 export class NaiveSearch implements SearchStrategy {
-  name = "Busca Ingênua (Naive)";
-  shortName = "Naive";
-  timeComplexity = "O(n × m)";
-  spaceComplexity = "O(1)";
-  description =
-    "Algoritmo de força bruta. Para cada posição do texto, compara o padrão inteiro caractere por caractere. Simples mas ineficiente para textos e padrões grandes.";
+  readonly name = "Busca Ingênua (Naive)";
+  readonly shortName = "Naive";
+  readonly timeComplexityBest = "O(n)";
+  readonly timeComplexityAvg = "O(n × m)";
+  readonly timeComplexityWorst = "O(n × m)";
+  readonly timeComplexity = "O(n × m)";
+  readonly spaceComplexity = "O(1)";
+  readonly description =
+    "Força bruta: testa o padrão em cada posição do texto. Simples, mas realiza O(n × m) comparações no pior caso.";
 
   search(text: string, pattern: string): SearchResult {
     const matches: number[] = [];
     let comparisons = 0;
 
     if (!pattern || !text || pattern.length > text.length) {
-      return { matches, comparisons, executionTime: 0 };
+      return { algorithm: this.name, matches, comparisons, executionTimeMs: 0, textLength: text.length, patternLength: pattern.length };
     }
 
     const start = performance.now();
@@ -22,7 +25,6 @@ export class NaiveSearch implements SearchStrategy {
 
     for (let i = 0; i <= n - m; i++) {
       let j = 0;
-      // Compare pattern against text starting at position i
       while (j < m) {
         comparisons++;
         if (text[i + j] !== pattern[j]) break;
@@ -32,76 +34,74 @@ export class NaiveSearch implements SearchStrategy {
     }
 
     return {
+      algorithm: this.name,
       matches,
       comparisons,
-      executionTime: performance.now() - start,
+      executionTimeMs: performance.now() - start,
+      textLength: n,
+      patternLength: m,
     };
   }
 
   stepByStep(text: string, pattern: string): SearchStep[] {
     const steps: SearchStep[] = [];
-
     if (!pattern || !text || pattern.length > text.length) return steps;
 
     const n = text.length;
     const m = pattern.length;
+    let stepNumber = 0;
+    let totalComparisons = 0;
 
     for (let i = 0; i <= n - m; i++) {
-      // Mark the current window
-      const windowCells: CellHighlight[] = [];
-      for (let k = i; k < i + m; k++) {
-        windowCells.push({ index: k, state: "window" });
-      }
+      // Window alignment step
+      const windowMap: Record<number, CellState> = {};
+      for (let k = i; k < i + m; k++) windowMap[k] = "window";
 
       steps.push({
+        stepNumber: ++stepNumber,
         textIndex: i,
         patternIndex: 0,
-        comparison: "",
-        isMatch: false,
         windowStart: i,
-        highlightedCells: [...windowCells],
-        explanation: `Iniciando comparacao na posicao ${i}: alinhando padrao com texto[${i}..${i + m - 1}]`,
+        isMatch: false,
+        isFullMatch: false,
+        highlightMap: { ...windowMap },
+        explanation: `Alinhando padrão na posição ${i}: comparando texto[${i}..${i + m - 1}]`,
+        comparisonsAtStep: totalComparisons,
       });
 
       let j = 0;
       let mismatchFound = false;
 
       while (j < m) {
-        const highlights: CellHighlight[] = [];
-
-        // Window cells
+        const map: Record<number, CellState> = {};
         for (let k = i; k < i + m; k++) {
-          if (k < i + j) {
-            // Already matched chars in this window
-            highlights.push({ index: k, state: "match" });
-          } else if (k === i + j) {
-            // Current comparison
-            highlights.push({ index: k, state: "current" });
-          } else {
-            highlights.push({ index: k, state: "window" });
-          }
+          if (k < i + j) map[k] = "match";
+          else if (k === i + j) map[k] = "active";
+          else map[k] = "window";
         }
 
         const charText = text[i + j];
         const charPattern = pattern[j];
         const isCharMatch = charText === charPattern;
+        totalComparisons++;
 
         if (!isCharMatch) {
-          // Mark mismatch in red
-          highlights[j] = { index: i + j, state: "mismatch" };
+          map[i + j] = "mismatch";
           mismatchFound = true;
         }
 
         steps.push({
+          stepNumber: ++stepNumber,
           textIndex: i + j,
           patternIndex: j,
-          comparison: `texto[${i + j}]='${charText}' vs padrao[${j}]='${charPattern}'`,
-          isMatch: isCharMatch,
           windowStart: i,
-          highlightedCells: highlights,
+          isMatch: isCharMatch,
+          isFullMatch: false,
+          highlightMap: map,
           explanation: isCharMatch
-            ? `Caractere '${charText}' COINCIDE com '${charPattern}' na posicao ${j} do padrao. Avancando...`
-            : `Caractere '${charText}' NAO COINCIDE com '${charPattern}'. Reiniciando da proxima posicao.`,
+            ? `'${charText}' COINCIDE com '${charPattern}' na posição ${j}. Avançando...`
+            : `'${charText}' NÃO COINCIDE com '${charPattern}'. Reiniciando da posição ${i + 1}.`,
+          comparisonsAtStep: totalComparisons,
         });
 
         if (!isCharMatch) break;
@@ -109,19 +109,19 @@ export class NaiveSearch implements SearchStrategy {
       }
 
       if (!mismatchFound && j === m) {
-        // Full match: mark all as found
-        const foundHighlights: CellHighlight[] = [];
-        for (let k = i; k < i + m; k++) {
-          foundHighlights.push({ index: k, state: "found" });
-        }
+        const foundMap: Record<number, CellState> = {};
+        for (let k = i; k < i + m; k++) foundMap[k] = "found";
+
         steps.push({
+          stepNumber: ++stepNumber,
           textIndex: i + m - 1,
           patternIndex: m - 1,
-          comparison: "Padrao encontrado!",
-          isMatch: true,
           windowStart: i,
-          highlightedCells: foundHighlights,
-          explanation: `PADRAO ENCONTRADO na posicao ${i}! Todas as ${m} comparacoes coincidiram.`,
+          isMatch: true,
+          isFullMatch: true,
+          highlightMap: foundMap,
+          explanation: `PADRÃO ENCONTRADO na posição ${i}! Todas as ${m} comparações coincidiram.`,
+          comparisonsAtStep: totalComparisons,
         });
       }
     }

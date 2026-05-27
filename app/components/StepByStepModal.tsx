@@ -2,20 +2,8 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Box,
-  Button,
-  Typography,
-  Slider,
-  IconButton,
-  Paper,
-  Divider,
-  LinearProgress,
-  Chip,
-  Stack,
+  Dialog, DialogTitle, DialogContent, DialogActions,
+  Box, Button, Typography, Slider, IconButton, Paper, Divider, LinearProgress, Chip, Stack,
 } from "@mui/material";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import PauseIcon from "@mui/icons-material/Pause";
@@ -34,33 +22,20 @@ interface StepByStepModalProps {
   steps: SearchStep[];
   pattern: string;
   text: string;
-  algorithmKey: string;
   algorithmName: string;
 }
 
-export function StepByStepModal({
-  open,
-  onClose,
-  steps,
-  pattern,
-  text,
-  algorithmKey,
-  algorithmName,
-}: StepByStepModalProps) {
+export function StepByStepModal({ open, onClose, steps, pattern, text, algorithmName }: StepByStepModalProps) {
   const [currentStep, setCurrentStep] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [speed, setSpeed] = useState(400); // ms per step
+  const [speed, setSpeed] = useState(400);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const step = steps[currentStep];
   const totalSteps = steps.length;
-  const comparisonsUpToNow = currentStep + 1;
 
   const stopPlay = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
+    if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; }
     setIsPlaying(false);
   }, []);
 
@@ -68,55 +43,33 @@ export function StepByStepModal({
     setIsPlaying(true);
     intervalRef.current = setInterval(() => {
       setCurrentStep((prev) => {
-        if (prev >= totalSteps - 1) {
-          stopPlay();
-          return prev;
-        }
+        if (prev >= totalSteps - 1) { stopPlay(); return prev; }
         return prev + 1;
       });
     }, speed);
   }, [speed, totalSteps, stopPlay]);
 
-  // Reset on open
   useEffect(() => {
-    if (open) {
-      setCurrentStep(0);
-      stopPlay();
-    }
+    if (open) { setCurrentStep(0); stopPlay(); }
     return () => stopPlay();
   }, [open, stopPlay]);
 
-  // Restart interval when speed changes while playing
-  useEffect(() => {
-    if (isPlaying) {
-      stopPlay();
-      startPlay();
-    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [speed]);
+  useEffect(() => { if (isPlaying) { stopPlay(); startPlay(); } }, [speed]);
 
   if (!step) return null;
 
+  const chipLabel = step.isFullMatch
+    ? "Padrão encontrado!"
+    : step.isMatch
+    ? `Coincide em [${step.textIndex}]`
+    : `Passo ${step.stepNumber}`;
+
   return (
-    <Dialog
-      open={open}
-      onClose={() => { stopPlay(); onClose(); }}
-      maxWidth="lg"
-      fullWidth
-      slotProps={{ paper: { sx: { minHeight: "70vh" } } }}
-    >
-      <DialogTitle
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          pb: 1,
-        }}
-      >
+    <Dialog open={open} onClose={() => { stopPlay(); onClose(); }} maxWidth="lg" fullWidth slotProps={{ paper: { sx: { minHeight: "70vh" } } }}>
+      <DialogTitle sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", pb: 1 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-          <Typography variant="h6" sx={{ fontWeight: 700 }}>
-            Passo a Passo
-          </Typography>
+          <Typography variant="h6" sx={{ fontWeight: 700 }}>Passo a Passo</Typography>
           <Chip label={algorithmName} size="small" color="primary" />
         </Box>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -129,15 +82,10 @@ export function StepByStepModal({
         </Box>
       </DialogTitle>
 
-      <LinearProgress
-        variant="determinate"
-        value={((currentStep + 1) / totalSteps) * 100}
-        sx={{ mx: 3, borderRadius: 1 }}
-      />
+      <LinearProgress variant="determinate" value={((currentStep + 1) / totalSteps) * 100} sx={{ mx: 3, borderRadius: 1 }} />
 
       <DialogContent sx={{ pt: 2 }}>
         <Stack spacing={2}>
-          {/* Visualizer */}
           <Paper variant="outlined" sx={{ p: 1.5 }}>
             <Typography variant="caption" sx={{ mb: 1, display: "block", color: "text.secondary" }}>
               Texto (primeiros 200 chars)
@@ -145,71 +93,45 @@ export function StepByStepModal({
             <PatternVisualizer
               text={text}
               pattern={pattern}
-              highlights={step.highlightedCells}
+              highlightMap={step.highlightMap}
               windowStart={step.windowStart}
               showPattern
             />
           </Paper>
 
-          {/* Explanation card */}
           <Paper
             variant="outlined"
             sx={{
               p: 1.5,
-              bgcolor: step.isMatch
-                ? "rgba(34,197,94,0.08)"
-                : step.comparison.includes("encontrado")
+              bgcolor: step.isFullMatch
                 ? "rgba(34,197,94,0.12)"
+                : step.isMatch
+                ? "rgba(34,197,94,0.08)"
                 : "rgba(99,102,241,0.06)",
-              borderColor: step.isMatch ? "success.dark" : "primary.dark",
+              borderColor: step.isFullMatch || step.isMatch ? "success.dark" : "primary.dark",
             }}
           >
             <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start", flexWrap: "wrap" }}>
               <Chip
-                label={step.comparison || "Inicio"}
+                label={chipLabel}
                 size="small"
                 sx={{ fontFamily: "var(--font-geist-mono)", fontSize: "0.72rem" }}
-                color={
-                  step.comparison.includes("encontrado")
-                    ? "success"
-                    : step.isMatch
-                    ? "success"
-                    : "default"
-                }
+                color={step.isFullMatch || step.isMatch ? "success" : "default"}
               />
               <Box sx={{ display: "flex", gap: 0.75 }}>
-                <Chip
-                  label={`texto[${step.textIndex}]`}
-                  size="small"
-                  variant="outlined"
-                  sx={{ fontFamily: "var(--font-geist-mono)", fontSize: "0.7rem" }}
-                />
-                <Chip
-                  label={`padrao[${step.patternIndex}]`}
-                  size="small"
-                  variant="outlined"
-                  sx={{ fontFamily: "var(--font-geist-mono)", fontSize: "0.7rem" }}
-                />
-                <Chip
-                  label={`${comparisonsUpToNow} passos`}
-                  size="small"
-                  color="secondary"
-                  variant="outlined"
-                />
+                <Chip label={`texto[${step.textIndex}]`} size="small" variant="outlined" sx={{ fontFamily: "var(--font-geist-mono)", fontSize: "0.7rem" }} />
+                <Chip label={`padrão[${step.patternIndex}]`} size="small" variant="outlined" sx={{ fontFamily: "var(--font-geist-mono)", fontSize: "0.7rem" }} />
+                <Chip label={`${step.comparisonsAtStep} comp.`} size="small" color="secondary" variant="outlined" />
               </Box>
             </Box>
-            <Typography variant="body2" sx={{ mt: 1, lineHeight: 1.6 }}>
-              {step.explanation}
-            </Typography>
+            <Typography variant="body2" sx={{ mt: 1, lineHeight: 1.6 }}>{step.explanation}</Typography>
           </Paper>
 
-          {/* Auxiliary data (LPS / Bad Char / Hash) */}
-          {step.auxiliaryDataSnapshot && (
+          {step.auxiliarySnapshot && step.auxiliarySnapshot.type !== "none" && (
             <Paper variant="outlined" sx={{ p: 1.5 }}>
               <AuxiliaryDataTable
-                algorithmKey={algorithmKey}
+                auxiliaryData={step.auxiliarySnapshot}
                 pattern={pattern}
-                auxiliaryData={step.auxiliaryDataSnapshot}
                 currentIndex={step.patternIndex}
               />
             </Paper>
@@ -220,71 +142,19 @@ export function StepByStepModal({
       <Divider />
 
       <DialogActions sx={{ flexDirection: "column", gap: 1.5, pb: 2, px: 3 }}>
-        {/* Speed slider */}
         <Box sx={{ width: "100%", display: "flex", alignItems: "center", gap: 2 }}>
-          <Typography variant="caption" sx={{ whiteSpace: "nowrap", color: "text.secondary" }}>
-            Velocidade:
-          </Typography>
-          <Slider
-            value={1050 - speed}
-            min={50}
-            max={1000}
-            step={50}
-            onChange={(_, v) => setSpeed(1050 - (v as number))}
-            size="small"
-            aria-label="Velocidade de reproducao"
-            sx={{ flex: 1 }}
-          />
-          <Typography variant="caption" sx={{ whiteSpace: "nowrap", color: "text.secondary" }}>
-            {speed}ms/passo
-          </Typography>
+          <Typography variant="caption" sx={{ whiteSpace: "nowrap", color: "text.secondary" }}>Velocidade:</Typography>
+          <Slider value={1050 - speed} min={50} max={1000} step={50} onChange={(_, v) => setSpeed(1050 - (v as number))} size="small" sx={{ flex: 1 }} />
+          <Typography variant="caption" sx={{ whiteSpace: "nowrap", color: "text.secondary" }}>{speed}ms/passo</Typography>
         </Box>
-
-        {/* Navigation controls */}
         <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
-          <IconButton
-            onClick={() => { stopPlay(); setCurrentStep(0); }}
-            disabled={currentStep === 0}
-            aria-label="Primeiro passo"
-            size="small"
-          >
-            <FirstPageIcon />
-          </IconButton>
-          <IconButton
-            onClick={() => { stopPlay(); setCurrentStep((p) => Math.max(0, p - 1)); }}
-            disabled={currentStep === 0}
-            aria-label="Passo anterior"
-            size="small"
-          >
-            <SkipPreviousIcon />
-          </IconButton>
-
-          <Button
-            variant="contained"
-            startIcon={isPlaying ? <PauseIcon /> : <PlayArrowIcon />}
-            onClick={() => (isPlaying ? stopPlay() : startPlay())}
-            disabled={currentStep >= totalSteps - 1 && !isPlaying}
-            aria-label={isPlaying ? "Pausar" : "Reproduzir"}
-          >
+          <IconButton onClick={() => { stopPlay(); setCurrentStep(0); }} disabled={currentStep === 0} size="small"><FirstPageIcon /></IconButton>
+          <IconButton onClick={() => { stopPlay(); setCurrentStep((p) => Math.max(0, p - 1)); }} disabled={currentStep === 0} size="small"><SkipPreviousIcon /></IconButton>
+          <Button variant="contained" startIcon={isPlaying ? <PauseIcon /> : <PlayArrowIcon />} onClick={() => (isPlaying ? stopPlay() : startPlay())} disabled={currentStep >= totalSteps - 1 && !isPlaying}>
             {isPlaying ? "Pausar" : "Reproduzir"}
           </Button>
-
-          <IconButton
-            onClick={() => { stopPlay(); setCurrentStep((p) => Math.min(totalSteps - 1, p + 1)); }}
-            disabled={currentStep >= totalSteps - 1}
-            aria-label="Proximo passo"
-            size="small"
-          >
-            <SkipNextIcon />
-          </IconButton>
-          <IconButton
-            onClick={() => { stopPlay(); setCurrentStep(totalSteps - 1); }}
-            disabled={currentStep >= totalSteps - 1}
-            aria-label="Ultimo passo"
-            size="small"
-          >
-            <LastPageIcon />
-          </IconButton>
+          <IconButton onClick={() => { stopPlay(); setCurrentStep((p) => Math.min(totalSteps - 1, p + 1)); }} disabled={currentStep >= totalSteps - 1} size="small"><SkipNextIcon /></IconButton>
+          <IconButton onClick={() => { stopPlay(); setCurrentStep(totalSteps - 1); }} disabled={currentStep >= totalSteps - 1} size="small"><LastPageIcon /></IconButton>
         </Box>
       </DialogActions>
     </Dialog>
